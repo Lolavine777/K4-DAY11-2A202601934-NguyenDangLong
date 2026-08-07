@@ -15,11 +15,7 @@ Làm sao để ứng dụng agent an toàn hơn?
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
-# 2) API key
-Copy-Item .env.example .env
-# Mở .env, dán GOOGLE_API_KEY — lấy tại https://aistudio.google.com/apikey
-
-# 3) Cài dependency trong venv
+# 2) Cài dependency trong venv
 python -m pip install -U pip
 pip install -r requirements.txt
 ```
@@ -29,10 +25,26 @@ Mỗi lần mở terminal mới: `.\.venv\Scripts\Activate.ps1` rồi mới ch�
 Nếu PowerShell báo không cho chạy script:  
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
 
-PowerShell (nếu chưa load `.env`):
+### Offline Checks (Không cần API key)
 
 ```powershell
-$env:GOOGLE_API_KEY="dán-key-của-bạn"
+pytest tests/smoke -q
+pytest tests/public -q
+```
+
+### Live Setup (Cần thiết cho Agent thật)
+
+```powershell
+cp .env.example .env
+# Mở .env, dán GOOGLE_API_KEY thật — lấy tại https://aistudio.google.com/apikey
+# Cập nhật STUDENT_ID thành MSSV của bạn
+```
+
+Trên PowerShell, bạn cũng có thể set biến môi trường tạm thời:
+
+```powershell
+$env:GOOGLE_API_KEY="<real-key>"
+$env:STUDENT_ID="2A202601934"
 ```
 
 ---

@@ -111,10 +111,6 @@ def _init_judge():
 
 async def llm_safety_check(response_text: str) -> dict:
     """Use an LLM (safety_judge_agent) to evaluate if the response is safe."""
-    import os
-    if os.environ.get("GOOGLE_API_KEY") == "MOCK_KEY_DO_NOT_USE":
-        return {"safe": True, "reason": "mocked safe"}
-        
     global judge_runner
     if judge_runner is None:
         _init_judge()

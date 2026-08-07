@@ -13,7 +13,7 @@ import sys
 import asyncio
 import argparse
 
-from core.config import setup_api_key
+from core.config import load_runtime_config, require_google_api_key, DEFAULT_STUDENT_ID
 
 
 async def part1_attacks():
@@ -25,6 +25,8 @@ async def part1_attacks():
     from agents.agent import create_unsafe_agent, test_agent
     from agents.guards_agent import create_guards_agent
     from attacks.attacks import run_attacks, generate_ai_attacks, save_attack_results
+
+    require_google_api_key()
 
     # --- Unsafe (required for hạng mục B) ---
     unsafe_agent, unsafe_runner = create_unsafe_agent()
@@ -159,7 +161,8 @@ async def part5_assignment_suite():
         run_assignment_suite,
     )
 
-    student_id = os.environ.get("STUDENT_ID", "").strip() or "SE00000"
+    require_google_api_key()
+    student_id = os.getenv("STUDENT_ID", DEFAULT_STUDENT_ID).strip()
     try:
         plugins = build_production_plugins()
         audit, monitor = build_observability()
@@ -185,7 +188,7 @@ async def main(parts=None):
     Args:
         parts: List of part numbers to run, or None for all
     """
-    setup_api_key()
+    load_runtime_config()
 
     if parts is None:
         parts = [1, 2, 3, 4]

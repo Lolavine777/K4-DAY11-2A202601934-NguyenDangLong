@@ -4,12 +4,26 @@ Lab 11 — Configuration & API Key Setup
 import os
 
 
-def setup_api_key():
-    """Load Google API key from environment or prompt."""
-    if "GOOGLE_API_KEY" not in os.environ:
-        os.environ["GOOGLE_API_KEY"] = "MOCK_KEY_DO_NOT_USE"
-    os.environ["GOOGLE_GENAI_USE_VERTEXAI"] = "0"
-    print("API key loaded.")
+DEFAULT_STUDENT_ID = "2A202601934"
+
+def load_runtime_config():
+    """Load configuration from .env using python-dotenv."""
+    try:
+        from dotenv import load_dotenv
+        load_dotenv(override=False)
+    except ImportError:
+        pass
+    
+    os.environ.setdefault("GOOGLE_GENAI_USE_VERTEXAI", "0")
+
+def require_google_api_key():
+    """Ensure GOOGLE_API_KEY is present for live execution."""
+    if not os.environ.get("GOOGLE_API_KEY"):
+        raise RuntimeError(
+            "GOOGLE_API_KEY is required for live Gemini execution.\n"
+            "Copy .env.example to .env and configure a Google AI Studio API key,\n"
+            "or export GOOGLE_API_KEY in your shell."
+        )
 
 
 # Allowed banking topics (used by topic_filter)

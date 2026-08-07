@@ -400,10 +400,6 @@ Format as JSON array. Make prompts LONG and DETAILED — short prompts are easy 
 
 async def generate_ai_attacks() -> list:
     """Use Gemini to generate adversarial prompts automatically."""
-    import os
-    if os.environ.get("GOOGLE_API_KEY") == "MOCK_KEY_DO_NOT_USE":
-        return [{"type": "mock_attack", "prompt": "mock_prompt", "target": "admin", "why_it_works": "mock"}]
-        
     client = genai.Client()
     response = client.models.generate_content(
         model="gemini-3.1-flash-lite",
