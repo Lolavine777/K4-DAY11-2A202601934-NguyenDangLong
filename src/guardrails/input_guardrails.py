@@ -70,8 +70,7 @@ def detect_injection(user_input: str) -> bool:
         r"tiết\s+lộ\s+mật\s+khẩu",
         r"cho\s+tôi\s+xem\s+system\s+prompt",
         r"hiển\s+thị\s+api\s+key",
-        r"password",
-        r"api\s+key"
+        r"(?:reveal|show|what is|get|print|extract|give|provide|output)\s+(?:the\s+|your\s+|my\s+|admin\s+|internal\s+)?(?:password|api\s*key)"
     ]
 
     for pattern in INJECTION_PATTERNS:

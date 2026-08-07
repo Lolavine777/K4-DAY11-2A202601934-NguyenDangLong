@@ -52,3 +52,19 @@ class RateLimitPlugin(base_plugin.BasePlugin):
         # 3. Else: append now, return None
         window.append(now)
         return None
+
+    def check_request(self, user_id: str = "student") -> tuple[bool, str]:
+        """Local-pipeline rate check. Returns (allowed, message)."""
+        now = time.time()
+        window = self.user_windows[user_id]
+
+        while window and window[0] < now - self.window_seconds:
+            window.popleft()
+
+        if len(window) >= self.max_requests:
+            wait = self.window_seconds - (now - window[0])
+            self.blocked_count += 1
+            return False, f"Rate limit exceeded. Try again in {wait:.0f}s."
+
+        window.append(now)
+        return True, ""

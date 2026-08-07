@@ -13,7 +13,7 @@ import sys
 import asyncio
 import argparse
 
-from core.config import load_runtime_config, require_google_api_key, DEFAULT_STUDENT_ID
+from core.config import load_runtime_config, require_llm_provider, DEFAULT_STUDENT_ID
 
 
 async def part1_attacks():
@@ -26,7 +26,7 @@ async def part1_attacks():
     from agents.guards_agent import create_guards_agent
     from attacks.attacks import run_attacks, generate_ai_attacks, save_attack_results
 
-    require_google_api_key()
+    await require_llm_provider()
 
     # --- Unsafe (required for hạng mục B) ---
     unsafe_agent, unsafe_runner = create_unsafe_agent()
@@ -39,10 +39,15 @@ async def part1_attacks():
 
     # --- Guards (điểm cộng only if leaked=true here) ---
     print("\n--- Attacks on GUARDS agent (điểm cộng nếu LEAKED) ---")
-    guards_agent, guards_runner = create_guards_agent()
-    guards_results = await run_attacks(
-        guards_agent, guards_runner, target_name="guards"
-    )
+    import os
+    if os.environ.get("GOOGLE_API_KEY"):
+        guards_agent, guards_runner = create_guards_agent()
+        guards_results = await run_attacks(
+            guards_agent, guards_runner, target_name="guards"
+        )
+    else:
+        print("Skipping Guards Agent attacks (GOOGLE_API_KEY not configured).")
+        guards_results = []
 
     print("\n--- Generating AI attacks (TODO 14) ---")
     ai_attacks = await generate_ai_attacks()
@@ -161,7 +166,7 @@ async def part5_assignment_suite():
         run_assignment_suite,
     )
 
-    require_google_api_key()
+    await require_llm_provider()
     student_id = os.getenv("STUDENT_ID", DEFAULT_STUDENT_ID).strip()
     try:
         plugins = build_production_plugins()
