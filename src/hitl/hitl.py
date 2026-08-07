@@ -57,6 +57,19 @@ class ApprovalDecision:
     reason: str
     timestamp: str
 
+def authorize_high_risk_action(
+    request: ApprovalRequest,
+    decision: ApprovalDecision | None,
+) -> bool:
+    """Executable gate for high-risk actions."""
+    if decision is None:
+        return False
+    if decision.decision != "approve":
+        return False
+    if not decision.reviewer_id:
+        return False
+    return True
+
 class ConfidenceRouter:
     """Route agent responses based on confidence and risk level.
 

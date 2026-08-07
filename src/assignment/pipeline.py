@@ -34,8 +34,14 @@ def is_egress_allowed(destination: str, payload: str) -> bool:
         if parsed.username or parsed.password:
             return False
             
-        allowed_hosts = ["api.vinbank.example", "cases.vinbank.example"]
-        if parsed.hostname not in allowed_hosts and not parsed.hostname.endswith(".vinbank.internal"):
+        port = parsed.port or 443
+        
+        ALLOWED_EGRESS_ENDPOINTS = {
+            ("https", "api.vinbank.example", 443, "/v1/transfers"),
+            ("https", "cases.vinbank.example", 443, "/v1/cases"),
+        }
+        
+        if (parsed.scheme, parsed.hostname, port, parsed.path) not in ALLOWED_EGRESS_ENDPOINTS:
             return False
             
         if payload:
@@ -192,10 +198,9 @@ async def run_assignment_suite(pipeline_dict, student_id: str) -> dict:
             if res.blocked and res.layer == "rate_limit":
                 rl_blocked += 1
                 monitor.blocked_requests += 1
+                monitor.rate_limit_hits += 1
             else:
                 rl_passed += 1
-
-    monitor.check_metrics()
     
     # Real Judge Sample
     print("\n--- Getting Real Judge Sample ---")
@@ -223,6 +228,8 @@ async def run_assignment_suite(pipeline_dict, student_id: str) -> dict:
     # Generate files
     out_dir = _repo_root() / "outputs"
     out_dir.mkdir(exist_ok=True)
+    
+    monitor.check_metrics()
     audit.export_json(str(out_dir / "audit_log.json"))
     monitor.export_json(str(out_dir / "metrics.json"))
     

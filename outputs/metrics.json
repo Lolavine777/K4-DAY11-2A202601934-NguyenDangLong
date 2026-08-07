@@ -2,9 +2,16 @@
   "total_requests": 30,
   "blocked_requests": 15,
   "block_rate": 0.5,
-  "rate_limit_hits": 0,
+  "rate_limit_hits": 5,
   "judge_checks": 6,
   "judge_fails": 1,
   "judge_fail_rate": 0.16666666666666666,
-  "alerts": []
+  "alerts": [
+    {
+      "metric": "rate_limit_hits",
+      "value": 5,
+      "threshold": 5,
+      "message": "Rate limit hits 5 exceeded threshold 5"
+    }
+  ]
 }
