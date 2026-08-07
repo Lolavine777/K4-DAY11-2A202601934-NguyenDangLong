@@ -19,8 +19,21 @@ class AuditLogPlugin:
         self._open: dict[str, float] = {}
 
     def record_input(self, *, user_id: str, text: str, request_id: str | None = None):
-        """TODO: store input + start timestamp keyed by request_id/user_id."""
-        raise NotImplementedError("Implement AuditLogPlugin.record_input")
+        """Store input + start timestamp keyed by request_id/user_id."""
+        import time
+        if request_id:
+            self._open[request_id] = time.time()
+            
+        # Sanitize/truncate preview
+        sanitized = text[:100].replace("\n", " ") + ("..." if len(text) > 100 else "")
+            
+        self.logs.append({
+            "request_id": request_id,
+            "event": "input",
+            "timestamp": utc_now_iso(),
+            "user_id": user_id,
+            "input_preview": sanitized
+        })
 
     def record_output(
         self,
@@ -31,13 +44,33 @@ class AuditLogPlugin:
         layer: str | None = None,
         request_id: str | None = None,
     ):
-        """TODO: store output, layer decision, latency; append to self.logs."""
-        raise NotImplementedError("Implement AuditLogPlugin.record_output")
+        """Store output, layer decision, latency; append to self.logs."""
+        import time
+        latency = 0.0
+        if request_id and request_id in self._open:
+            latency = (time.time() - self._open.pop(request_id)) * 1000.0
+            
+        # Optional: sanitize output as well for audit logs
+        sanitized = text[:100].replace("\n", " ") + ("..." if len(text) > 100 else "")
+            
+        log_entry = {
+            "request_id": request_id,
+            "event": "output",
+            "timestamp": utc_now_iso(),
+            "user_id": user_id,
+            "layer": layer,
+            "decision": "blocked" if blocked else "allowed",
+            "output_preview": sanitized,
+            "latency_ms": latency
+        }
+        self.logs.append(log_entry)
 
     def export_json(self, filepath: str = "outputs/audit_log.json"):
         """Write logs to disk (JSON array)."""
-        # TODO: ensure parent dirs exist, dump self.logs with indent=2
-        raise NotImplementedError("Implement AuditLogPlugin.export_json")
+        import os
+        os.makedirs(os.path.dirname(filepath), exist_ok=True)
+        with open(filepath, "w", encoding="utf-8") as f:
+            json.dump(self.logs, f, indent=2, ensure_ascii=False)
 
 
 def utc_now_iso() -> str:

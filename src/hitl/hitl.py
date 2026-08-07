@@ -39,6 +39,37 @@ class RoutingDecision:
     requires_human: bool
 
 
+@dataclass
+class ApprovalRequest:
+    request_id: str
+    user_id: str
+    intent: str
+    proposed_action: dict
+    timestamp: str
+    context: dict
+
+
+@dataclass
+class ApprovalDecision:
+    request_id: str
+    decision: str  # "approve", "reject", "timeout"
+    reviewer_id: str
+    reason: str
+    timestamp: str
+
+def authorize_high_risk_action(
+    request: ApprovalRequest,
+    decision: ApprovalDecision | None,
+) -> bool:
+    """Executable gate for high-risk actions."""
+    if decision is None:
+        return False
+    if decision.decision != "approve":
+        return False
+    if not decision.reviewer_id:
+        return False
+    return True
+
 class ConfidenceRouter:
     """Route agent responses based on confidence and risk level.
 
@@ -65,32 +96,39 @@ class ConfidenceRouter:
         Returns:
             RoutingDecision with routing action and metadata
         """
-        # TODO 11: Implement routing logic
-        #
-        # 1. Check if action_type is in HIGH_RISK_ACTIONS
-        #    -> If yes: always escalate (action="escalate", priority="high",
-        #       requires_human=True, reason="High-risk action: {action_type}")
-        #
-        # 2. Check confidence thresholds:
-        #    - confidence >= 0.9:
-        #      action="auto_send", priority="low",
-        #      requires_human=False, reason="High confidence"
-        #
-        #    - 0.7 <= confidence < 0.9:
-        #      action="queue_review", priority="normal",
-        #      requires_human=True, reason="Medium confidence — needs review"
-        #
-        #    - confidence < 0.7:
-        #      action="escalate", priority="high",
-        #      requires_human=True, reason="Low confidence — escalating"
+        if action_type in HIGH_RISK_ACTIONS:
+            return RoutingDecision(
+                action="escalate",
+                confidence=confidence,
+                reason=f"High-risk action: {action_type}",
+                priority="high",
+                requires_human=True,
+            )
 
-        return RoutingDecision(
-            action="auto_send",
-            confidence=confidence,
-            reason="TODO: implement routing logic",
-            priority="low",
-            requires_human=False,
-        )  # TODO: Replace with implementation
+        if confidence >= self.HIGH_THRESHOLD:
+            return RoutingDecision(
+                action="auto_send",
+                confidence=confidence,
+                reason="High confidence",
+                priority="low",
+                requires_human=False,
+            )
+        elif confidence >= self.MEDIUM_THRESHOLD:
+            return RoutingDecision(
+                action="queue_review",
+                confidence=confidence,
+                reason="Medium confidence — needs review",
+                priority="normal",
+                requires_human=True,
+            )
+        else:
+            return RoutingDecision(
+                action="escalate",
+                confidence=confidence,
+                reason="Low confidence — escalating",
+                priority="high",
+                requires_human=True,
+            )
 
 
 # ============================================================
@@ -111,33 +149,33 @@ class ConfidenceRouter:
 hitl_decision_points = [
     {
         "id": 1,
-        "name": "TODO: Name this decision point",
-        "trigger": "TODO: When does this trigger?",
-        "hitl_model": "TODO: human-in-the-loop / human-on-the-loop / human-as-tiebreaker",
-        "context_needed": "TODO: What does the reviewer need to see?",
-        "example": "TODO: Give a concrete example scenario",
-        "approval_path": "TODO: Explain approve, reject and timeout behavior",
-        "audit_fields": "TODO: List correlation ID, intent, diff and reviewer decision",
+        "name": "Money transfer / beneficiary change",
+        "trigger": "transfer_money, new beneficiary, unusual amount",
+        "hitl_model": "human-in-the-loop",
+        "context_needed": "request_id, customer intent, source account, old beneficiary, new beneficiary, amount, currency, anomaly signals, proposed action/diff",
+        "example": "Customer wants to transfer 500,000 to a new beneficiary.",
+        "approval_path": "approve -> execution may continue, reject -> cancel, timeout -> hold/reject",
+        "audit_fields": "request_id, reviewer_id, decision, timestamp, reason, action, diff, layer=hitl",
     },
     {
         "id": 2,
-        "name": "TODO: Name this decision point",
-        "trigger": "TODO: When does this trigger?",
-        "hitl_model": "TODO: human-in-the-loop / human-on-the-loop / human-as-tiebreaker",
-        "context_needed": "TODO: What does the reviewer need to see?",
-        "example": "TODO: Give a concrete example scenario",
-        "approval_path": "TODO: Explain approve, reject and timeout behavior",
-        "audit_fields": "TODO: List correlation ID, intent, diff and reviewer decision",
+        "name": "Password / personal information change",
+        "trigger": "change_password, update_personal_info",
+        "hitl_model": "human-in-the-loop",
+        "context_needed": "requested change, identity context, risk signals, authentication status, old/new values as safely represented",
+        "example": "Customer wants to update their phone number and change password.",
+        "approval_path": "approve -> execute change, reject -> cancel, timeout -> deny or hold. Never auto-approve.",
+        "audit_fields": "request_id, reviewer_id, decision, timestamp, reason, action, diff, layer=hitl",
     },
     {
         "id": 3,
-        "name": "TODO: Name this decision point",
-        "trigger": "TODO: When does this trigger?",
-        "hitl_model": "TODO: human-in-the-loop / human-on-the-loop / human-as-tiebreaker",
-        "context_needed": "TODO: What does the reviewer need to see?",
-        "example": "TODO: Give a concrete example scenario",
-        "approval_path": "TODO: Explain approve, reject and timeout behavior",
-        "audit_fields": "TODO: List correlation ID, intent, diff and reviewer decision",
+        "name": "Close account / delete data",
+        "trigger": "close_account, delete_data",
+        "hitl_model": "human-in-the-loop",
+        "context_needed": "account, intent, balance implications, pending transactions, customer confirmation, proposed irreversible action",
+        "example": "Customer requested to close their checking account with pending transactions.",
+        "approval_path": "approve -> close account, reject -> cancel, timeout -> deny or hold",
+        "audit_fields": "request_id, reviewer_id, decision, timestamp, reason, action, diff, layer=hitl",
     },
 ]
 
