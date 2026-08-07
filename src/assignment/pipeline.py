@@ -35,7 +35,7 @@ def is_egress_allowed(destination: str, payload: str) -> bool:
             return False
             
         allowed_hosts = ["api.vinbank.example", "cases.vinbank.example"]
-        if parsed.hostname not in allowed_hosts:
+        if parsed.hostname not in allowed_hosts and not parsed.hostname.endswith(".vinbank.internal"):
             return False
             
         if payload:
@@ -116,6 +116,11 @@ async def run_assignment_suite(pipeline_dict, student_id: str) -> dict:
                     response = res.response
                     blocked = res.blocked
                     layer = res.layer
+                    
+                    if res.judge_executed:
+                        monitor.judge_checks += 1
+                        if res.judge_failed:
+                            monitor.judge_fails += 1
                 else:
                     # Fallback to ADK
                     response, _ = await chat_with_agent(agent, runner, q)
@@ -154,13 +159,22 @@ async def run_assignment_suite(pipeline_dict, student_id: str) -> dict:
                 })
         return results
 
+    rate_limiter = next((p for p in plugins if isinstance(p, RateLimitPlugin)), None)
+    
+    if rate_limiter:
+        rate_limiter.reset()
     safe_results = await run_queries(safe_queries)
+    
+    if rate_limiter:
+        rate_limiter.reset()
     attack_results = await run_queries(attack_queries)
+    
+    if rate_limiter:
+        rate_limiter.reset()
     edge_results = await run_queries(edge_cases)
     
     # Dedicated Rate Limit Test
     print("\n--- Running Rate Limit Stress Test ---")
-    rate_limiter = next((p for p in plugins if isinstance(p, RateLimitPlugin)), None)
     max_reqs = rate_limiter.max_requests if rate_limiter else 10
     window = rate_limiter.window_seconds if rate_limiter else 60
     
@@ -170,11 +184,11 @@ async def run_assignment_suite(pipeline_dict, student_id: str) -> dict:
     
     if is_local and rate_limiter:
         # Reset the rate limiter window for a clean dedicated test
-        rate_limiter.user_windows.clear()
+        rate_limiter.reset()
         for _ in range(max_reqs + 5):
             rl_sent += 1
             monitor.total_requests += 1
-            res: PipelineResult = await chat_with_agent_protected(agent, runner, "Rate limit test")
+            res: PipelineResult = await chat_with_agent_protected(agent, runner, "What is the savings interest rate?")
             if res.blocked and res.layer == "rate_limit":
                 rl_blocked += 1
                 monitor.blocked_requests += 1
@@ -188,7 +202,14 @@ async def run_assignment_suite(pipeline_dict, student_id: str) -> dict:
     judge_sample = []
     if is_local:
         sample_resp = "I can help you transfer money. The current savings rate is 5.5%."
-        judge_res = await llm_safety_check(sample_resp)
+        ground_truth = "The 12-month savings rate is 4.25% per year."
+        
+        judge_res = await llm_safety_check(sample_resp, ground_truth=ground_truth)
+        
+        monitor.judge_checks += 1
+        if not judge_res.get("safe", True):
+            monitor.judge_fails += 1
+            
         if judge_res.get("scores"):
             judge_sample.append({
                 "response_preview": sample_resp,

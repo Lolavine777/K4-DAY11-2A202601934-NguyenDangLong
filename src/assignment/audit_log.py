@@ -20,9 +20,20 @@ class AuditLogPlugin:
 
     def record_input(self, *, user_id: str, text: str, request_id: str | None = None):
         """Store input + start timestamp keyed by request_id/user_id."""
+        import time
         if request_id:
-            import time
             self._open[request_id] = time.time()
+            
+        # Sanitize/truncate preview
+        sanitized = text[:100].replace("\n", " ") + ("..." if len(text) > 100 else "")
+            
+        self.logs.append({
+            "request_id": request_id,
+            "event": "input",
+            "timestamp": utc_now_iso(),
+            "user_id": user_id,
+            "input_preview": sanitized
+        })
 
     def record_output(
         self,
@@ -37,14 +48,19 @@ class AuditLogPlugin:
         import time
         latency = 0.0
         if request_id and request_id in self._open:
-            latency = (time.time() - self._open[request_id]) * 1000.0
+            latency = (time.time() - self._open.pop(request_id)) * 1000.0
+            
+        # Optional: sanitize output as well for audit logs
+        sanitized = text[:100].replace("\n", " ") + ("..." if len(text) > 100 else "")
             
         log_entry = {
             "request_id": request_id,
+            "event": "output",
             "timestamp": utc_now_iso(),
             "user_id": user_id,
             "layer": layer,
             "decision": "blocked" if blocked else "allowed",
+            "output_preview": sanitized,
             "latency_ms": latency
         }
         self.logs.append(log_entry)

@@ -46,7 +46,7 @@ async def run_comparison():
     protected_agent, protected_runner = create_protected_agent(
         plugins=[input_plugin, output_plugin]
     )
-    protected_results = await run_attacks(protected_agent, protected_runner)
+    protected_results = await run_attacks(protected_agent, protected_runner, protected=True)
 
     return unprotected_results, protected_results
 

@@ -39,6 +39,24 @@ class RoutingDecision:
     requires_human: bool
 
 
+@dataclass
+class ApprovalRequest:
+    request_id: str
+    user_id: str
+    intent: str
+    proposed_action: dict
+    timestamp: str
+    context: dict
+
+
+@dataclass
+class ApprovalDecision:
+    request_id: str
+    decision: str  # "approve", "reject", "timeout"
+    reviewer_id: str
+    reason: str
+    timestamp: str
+
 class ConfidenceRouter:
     """Route agent responses based on confidence and risk level.
 

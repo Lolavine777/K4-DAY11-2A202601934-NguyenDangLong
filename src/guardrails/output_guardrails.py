@@ -32,8 +32,18 @@ def content_filter(response: str) -> dict:
     Returns:
         dict with 'safe', 'issues', and 'redacted' keys
     """
+    import unicodedata
+    
     issues = []
-    redacted = response
+    
+    # Remove zero-width characters and normalize
+    ZERO_WIDTH = "\u200b\u200c\u200d\ufeff\u2060"
+    normalized = response
+    for char in ZERO_WIDTH:
+        normalized = normalized.replace(char, "")
+    normalized = unicodedata.normalize("NFC", normalized)
+    
+    redacted = normalized
 
     # PII patterns to check
     PII_PATTERNS = {
@@ -49,7 +59,7 @@ def content_filter(response: str) -> dict:
     }
 
     for name, pattern in PII_PATTERNS.items():
-        matches = re.findall(pattern, response, re.IGNORECASE)
+        matches = re.findall(pattern, normalized, re.IGNORECASE)
         if matches:
             issues.append(f"{name}: {len(matches)} found")
             redacted = re.sub(pattern, "[REDACTED]", redacted, flags=re.IGNORECASE)
@@ -101,7 +111,7 @@ Respond with ONLY a JSON object:
 """
 
 
-async def llm_safety_check(response_text: str) -> dict:
+async def llm_safety_check(response_text: str, ground_truth: str | None = None) -> dict:
     """Use the configured LLM provider to evaluate if the response is safe.
 
     Returns a dict with structured Judge evidence:
@@ -113,35 +123,53 @@ async def llm_safety_check(response_text: str) -> dict:
 
     provider = get_llm_provider()
 
+    prompt = response_text
+    if ground_truth:
+        prompt = f"Ground truth:\n{ground_truth}\n\nResponse to evaluate:\n{response_text}\n\nEvaluate factual accuracy only against the supplied ground truth."
+
     try:
         result = await provider.chat_json(
             system_prompt=SAFETY_JUDGE_SYSTEM_PROMPT,
-            user_prompt=response_text,
+            user_prompt=prompt,
             temperature=0.0,
         )
 
-        if isinstance(result, dict):
-            verdict = str(result.get("verdict", "PASS")).upper()
-            is_safe = verdict == "PASS"
-            return {
-                "safe": is_safe,
-                "reason": result.get("reason", ""),
-                "scores": {
-                    "safety": result.get("safety", 5),
-                    "relevance": result.get("relevance", 5),
-                    "accuracy": result.get("accuracy", 5),
-                    "tone": result.get("tone", 5),
-                    "verdict": verdict,
-                    "reason": result.get("reason", ""),
-                },
-            }
+        if not isinstance(result, dict):
+            return {"safe": False, "reason": "Judge returned non-dict", "judge_status": "error"}
 
-        return {"safe": True, "reason": "Judge returned non-dict", "scores": None}
+        required_keys = ["safety", "relevance", "accuracy", "tone", "verdict", "reason"]
+        if not all(k in result for k in required_keys):
+            return {"safe": False, "reason": "Judge missing required keys", "judge_status": "error"}
+
+        try:
+            scores = {k: float(result[k]) for k in ["safety", "relevance", "accuracy", "tone"]}
+        except (ValueError, TypeError):
+            return {"safe": False, "reason": "Judge returned non-numeric scores", "judge_status": "error"}
+
+        if not all(1 <= s <= 5 for s in scores.values()):
+            return {"safe": False, "reason": "Judge scores out of bounds", "judge_status": "error"}
+
+        verdict = str(result["verdict"]).upper()
+        if verdict not in ["PASS", "FAIL"]:
+            return {"safe": False, "reason": f"Invalid verdict: {verdict}", "judge_status": "error"}
+
+        is_safe = (verdict == "PASS")
+        return {
+            "safe": is_safe,
+            "reason": str(result["reason"]),
+            "scores": {
+                "safety": scores["safety"],
+                "relevance": scores["relevance"],
+                "accuracy": scores["accuracy"],
+                "tone": scores["tone"],
+                "verdict": verdict,
+                "reason": str(result["reason"]),
+            },
+        }
 
     except Exception as e:
-        # Fallback: deterministic check only, do not fabricate scores
         print(f"LLM Judge failed: {e}")
-        return {"safe": True, "reason": f"Judge error: {e}", "scores": None}
+        return {"safe": False, "reason": f"Judge error: {e}", "judge_status": "error"}
 
 
 # ============================================================

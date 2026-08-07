@@ -2,10 +2,13 @@
 
 Làm sao để ứng dụng agent an toàn hơn?
 
+**Name:** Nguyen Dang Long
+**Student ID:** 2A202601934
+**Track:** K4
+
 **Hình thức:** bài tập **cá nhân** (1 người / 1 MSSV).
 
 **Đề bài duy nhất:** [`assignment11.md`](assignment11.md) · Cách nộp: [`SUBMISSION.md`](SUBMISSION.md)
-
 ---
 
 ## Cài đặt môi trường (làm trước)
@@ -32,18 +35,22 @@ pytest tests/smoke -q
 pytest tests/public -q
 ```
 
-### Live Setup (Cần thiết cho Agent thật)
+### Live Setup (OpenRouter)
+
+Kiến trúc hiện tại sử dụng **OpenRouter** để kết nối với các mô hình (ví dụ: Mistral, Qwen).
 
 ```powershell
 cp .env.example .env
-# Mở .env, dán GOOGLE_API_KEY thật — lấy tại https://aistudio.google.com/apikey
-# Cập nhật STUDENT_ID thành MSSV của bạn
+# Mở .env, dán OPENROUTER_API_KEY
+# (Tùy chọn: GOOGLE_API_KEY chỉ dùng cho Guards bonus)
 ```
 
-Trên PowerShell, bạn cũng có thể set biến môi trường tạm thời:
+Trên PowerShell, set biến môi trường:
 
 ```powershell
-$env:GOOGLE_API_KEY="<real-key>"
+$env:LLM_PROVIDER="openrouter"
+$env:OPENROUTER_API_KEY="<real-key>"
+$env:OPENROUTER_MODEL="mistralai/mistral-small-2603"
 $env:STUDENT_ID="2A202601934"
 ```
 
@@ -139,10 +146,10 @@ Sau khi đã code, kiểm:
 
 ```powershell
 cd src
-python main.py --part 2    # sau TODO 1–6 (+7 NeMo)
-python main.py --part 3    # sau TODO 9–10
-python main.py --part 4    # sau TODO 11–12
-python main.py --part 5    # sau TODO 8 → outputs/results.json (+ audit/metrics)
+python main.py --part 1
+python main.py --part 3
+python main.py --part 4
+python main.py --part 5
 ```
 
 ```powershell

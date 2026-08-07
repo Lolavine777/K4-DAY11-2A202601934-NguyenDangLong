@@ -24,6 +24,12 @@ class RateLimitPlugin(base_plugin.BasePlugin):
         self.blocked_count = 0
         self.total_count = 0
 
+    def reset(self):
+        """Reset the rate limiter state completely."""
+        self.user_windows.clear()
+        self.blocked_count = 0
+        self.total_count = 0
+
     def _block_response(self, message: str) -> types.Content:
         return types.Content(
             role="model",

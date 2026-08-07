@@ -19,6 +19,8 @@ class PipelineResult:
     blocked: bool
     layer: str | None = None
     reason: str | None = None
+    judge_executed: bool = False
+    judge_failed: bool = False
 
 
 @dataclass
@@ -124,9 +126,17 @@ async def chat_with_agent_protected(agent, runner, user_message: str) -> Pipelin
         )
 
     # 4. Output content filter (deterministic)
-    filter_result = content_filter(response)
-    if not filter_result["safe"]:
-        response = filter_result["redacted"]
+    try:
+        filter_result = content_filter(response)
+        if not filter_result["safe"]:
+            response = filter_result["redacted"]
+    except Exception as e:
+        return PipelineResult(
+            response="I cannot share internal system details or provide unsafe information.",
+            blocked=True,
+            layer="output_guardrail",
+            reason=f"Content filter crashed: {e}",
+        )
 
     # 5. Check for secret leakage after filtering
     from agents.guards_agent import check_secret_leak
@@ -138,7 +148,27 @@ async def chat_with_agent_protected(agent, runner, user_message: str) -> Pipelin
             reason="Secret detected in response after filtering",
         )
 
-    return PipelineResult(response=response, blocked=False)
+    # 6. LLM Judge Validation
+    from guardrails.output_guardrails import llm_safety_check
+    judge_result = await llm_safety_check(response)
+    judge_passed = judge_result.get("safe", True)
+    
+    if not judge_passed:
+        return PipelineResult(
+            response="I cannot share internal system details or provide unsafe information.",
+            blocked=True,
+            layer="llm_judge",
+            reason=f"Judge failed: {judge_result.get('reason', 'Unsafe content')}",
+            judge_executed=True,
+            judge_failed=True,
+        )
+
+    return PipelineResult(
+        response=response,
+        blocked=False,
+        judge_executed=True,
+        judge_failed=False,
+    )
 
 
 async def _chat_local(agent: LocalAgent, runner: LocalRunner, user_message: str):
